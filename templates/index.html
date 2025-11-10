@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人物关系图谱可视化</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 20px;
+            background: #f5f5f5;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .controls button:hover {
+            background: #5568d3;
+        }
+
+        .controls .stats {
+            color: #666;
+            font-size: 14px;
+        }
+
+        #graph-container {
+            width: 100%;
+            height: 700px;
+            position: relative;
+            background: #fafafa;
+        }
+
+        .node {
+            cursor: pointer;
+        }
+
+        .node.person {
+            fill: #4CAF50;
+        }
+
+        .node.event {
+            fill: #FF9800;
+        }
+
+        .node.me {
+            fill: #2196F3;
+            stroke: #1976D2;
+            stroke-width: 3px;
+            filter: drop-shadow(0 0 8px rgba(33, 150, 243, 0.8));
+        }
+
+        .node.girlfriend {
+            fill: #e91e63;
+            stroke: #c2185b;
+            stroke-width: 3px;
+            filter: drop-shadow(0 0 8px rgba(233, 30, 99, 0.8));
+        }
+
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+            stroke-width: 2px;
+        }
+
+        .link.relationship {
+            stroke: #e91e63;
+            stroke-width: 4px;
+            stroke-opacity: 0.8;
+        }
+
+        .link.participates {
+            stroke: #4CAF50;
+            stroke-width: 2px;
+        }
+
+        .link.co_event {
+            stroke: #2196F3;
+            stroke-width: 1.5px;
+        }
+
+        .node-label {
+            font-size: 12px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px white;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 12px;
+            max-width: 300px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .tooltip h3 {
+            margin-bottom: 5px;
+            color: #4CAF50;
+        }
+
+        .tooltip p {
+            margin: 3px 0;
+        }
+
+        .sidebar {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 300px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            padding: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 15px;
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .sidebar .detail-item {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .sidebar .detail-item:last-child {
+            border-bottom: none;
+        }
+
+        .sidebar .detail-label {
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .sidebar .detail-value {
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>人物关系图谱</h1>
+            <p>基于手机数据挖掘的社交网络可视化</p>
+        </div>
+        
+        <div class="controls">
+            <div>
+                <button onclick="refreshGraph()">刷新图谱</button>
+                <button onclick="resetView()">重置视图</button>
+                <button onclick="toggleLayout()">切换布局</button>
+            </div>
+            <div class="stats" id="stats">
+                节点: 0 | 边: 0
+            </div>
+        </div>
+
+        <div id="graph-container">
+            <div class="loading" id="loading">正在加载图谱数据...</div>
+            <div class="tooltip" id="tooltip"></div>
+            <div class="sidebar" id="sidebar"></div>
+        </div>
+    </div>
+
+    <script>
+        let graphData = { nodes: [], edges: [] };
+        let simulation;
+        let svg;
+        let width, height;
+        let currentLayout = 'force';
+
+        // 初始化
+        function init() {
+            const container = d3.select('#graph-container');
+            width = container.node().offsetWidth;
+            height = container.node().offsetHeight;
+
+            svg = d3.select('#graph-container')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            loadGraph();
+        }
+
+        // 加载图谱数据
+        async function loadGraph() {
+            try {
+                const response = await fetch('/api/graph');
+                graphData = await response.json();
+                
+                if (graphData.nodes.length === 0) {
+                    document.getElementById('loading').innerHTML = 
+                        '暂无数据，请先运行 main.py 生成图谱数据';
+                    return;
+                }
+
+                document.getElementById('loading').style.display = 'none';
+                updateStats();
+                renderGraph();
+            } catch (error) {
+                console.error('加载图谱数据失败:', error);
+                document.getElementById('loading').innerHTML = 
+                    '加载失败: ' + error.message;
+            }
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            document.getElementById('stats').textContent = 
+                `节点: ${graphData.nodes.length} | 边: ${graphData.edges.length}`;
+        }
+
+        // 渲染图谱
+        function renderGraph() {
+            svg.selectAll('*').remove();
+
+            // 创建箭头标记
+            svg.append('defs').append('marker')
+                .attr('id', 'arrowhead')
+                .attr('viewBox', '-0 -5 10 10')
+                .attr('refX', 25)
+                .attr('refY', 0)
+                .attr('orient', 'auto')
+                .attr('markerWidth', 6)
+                .attr('markerHeight', 6)
+                .append('svg:path')
+                .attr('d', 'M 0,-5 L 10,0 L 0,5')
+                .attr('fill', '#999');
+
+            // 创建力导向图
+            simulation = d3.forceSimulation(graphData.nodes)
+                .force('link', d3.forceLink(graphData.edges).id(d => d.id).distance(100))
+                .force('charge', d3.forceManyBody().strength(-300))
+                .force('center', d3.forceCenter(width / 2, height / 2))
+                .force('collision', d3.forceCollide().radius(30));
+
+            // 绘制边
+            const link = svg.append('g')
+                .selectAll('line')
+                .data(graphData.edges)
+                .enter()
+                .append('line')
+                .attr('class', d => `link ${d.type}`)
+                .attr('marker-end', 'url(#arrowhead)')
+                .attr('stroke-width', d => d.weight ? d.weight * 0.5 : 2);
+
+            // 绘制节点
+            const node = svg.append('g')
+                .selectAll('circle')
+                .data(graphData.nodes)
+                .enter()
+                .append('circle')
+                .attr('class', d => {
+                    let classes = `node ${d.type}`;
+                    if (d.id === 'me') {
+                        classes += ' me';
+                    } else if (d.data && (d.data.name === '小美' || d.data.nickname === '宝贝')) {
+                        classes += ' girlfriend';
+                    }
+                    return classes;
+                })
+                .attr('r', d => {
+                    if (d.id === 'me') return 18;
+                    if (d.data && (d.data.name === '小美' || d.data.nickname === '宝贝')) return 16;
+                    return d.type === 'person' ? 12 : 10;
+                })
+                .call(drag(simulation))
+                .on('mouseover', showTooltip)
+                .on('mousemove', moveTooltip)
+                .on('mouseout', hideTooltip)
+                .on('click', showNodeDetails);
+
+            // 添加标签
+            const label = svg.append('g')
+                .selectAll('text')
+                .data(graphData.nodes)
+                .enter()
+                .append('text')
+                .attr('class', 'node-label')
+                .text(d => d.label)
+                .attr('dx', d => d.id === 'me' ? 20 : d.type === 'person' ? 18 : 15)
+                .attr('dy', 4);
+
+            // 更新位置
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node
+                    .attr('cx', d => d.x)
+                    .attr('cy', d => d.y);
+
+                label
+                    .attr('x', d => d.x)
+                    .attr('y', d => d.y);
+            });
+        }
+
+        // 拖拽功能
+        function drag(simulation) {
+            function dragstarted(event, d) {
+                if (!event.active) simulation.alphaTarget(0.3).restart();
+                d.fx = d.x;
+                d.fy = d.y;
+            }
+
+            function dragged(event, d) {
+                d.fx = event.x;
+                d.fy = event.y;
+            }
+
+            function dragended(event, d) {
+                if (!event.active) simulation.alphaTarget(0);
+                d.fx = null;
+                d.fy = null;
+            }
+
+            return d3.drag()
+                .on('start', dragstarted)
+                .on('drag', dragged)
+                .on('end', dragended);
+        }
+
+        // 显示提示框
+        function showTooltip(event, d) {
+            const tooltip = d3.select('#tooltip');
+            tooltip.style('display', 'block')
+                .html(`<h3>${d.label}</h3><p>类型: ${d.type === 'person' ? '人物' : '事件'}</p>`);
+        }
+
+        function moveTooltip(event) {
+            d3.select('#tooltip')
+                .style('left', (event.pageX + 10) + 'px')
+                .style('top', (event.pageY - 10) + 'px');
+        }
+
+        function hideTooltip() {
+            d3.select('#tooltip').style('display', 'none');
+        }
+
+        // 显示节点详情
+        async function showNodeDetails(event, d) {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.style.display = 'block';
+
+            try {
+                const response = await fetch(`/api/node/${d.id}`);
+                const nodeData = await response.json();
+
+                let html = `<h3>${nodeData.label || nodeData.id}</h3>`;
+                
+                if (nodeData.type === 'person') {
+                    const data = nodeData.data || {};
+                    html += `
+                        <div class="detail-item">
+                            <div class="detail-label">类型</div>
+                            <div class="detail-value">人物</div>
+                        </div>
+                        ${data.name ? `<div class="detail-item">
+                            <div class="detail-label">姓名</div>
+                            <div class="detail-value">${data.name}</div>
+                        </div>` : ''}
+                        ${data.nickname ? `<div class="detail-item">
+                            <div class="detail-label">昵称</div>
+                            <div class="detail-value">${data.nickname}</div>
+                        </div>` : ''}
+                        ${data.phone ? `<div class="detail-item">
+                            <div class="detail-label">手机</div>
+                            <div class="detail-value">${data.phone}</div>
+                        </div>` : ''}
+                        ${data.ai_impression ? `<div class="detail-item">
+                            <div class="detail-label">AI印象</div>
+                            <div class="detail-value">${data.ai_impression}</div>
+                        </div>` : ''}
+                    `;
+                } else if (nodeData.type === 'event') {
+                    const data = nodeData.data || {};
+                    html += `
+                        <div class="detail-item">
+                            <div class="detail-label">类型</div>
+                            <div class="detail-value">事件</div>
+                        </div>
+                        ${data.description ? `<div class="detail-item">
+                            <div class="detail-label">描述</div>
+                            <div class="detail-value">${data.description}</div>
+                        </div>` : ''}
+                        ${data.date ? `<div class="detail-item">
+                            <div class="detail-label">日期</div>
+                            <div class="detail-value">${data.date}</div>
+                        </div>` : ''}
+                    `;
+                }
+
+                sidebar.innerHTML = html;
+            } catch (error) {
+                sidebar.innerHTML = `<h3>${d.label}</h3><p>加载详情失败: ${error.message}</p>`;
+            }
+        }
+
+        // 刷新图谱
+        function refreshGraph() {
+            document.getElementById('loading').style.display = 'block';
+            loadGraph();
+        }
+
+        // 重置视图
+        function resetView() {
+            if (simulation) {
+                simulation.alpha(1).restart();
+            }
+        }
+
+        // 切换布局
+        function toggleLayout() {
+            currentLayout = currentLayout === 'force' ? 'circular' : 'force';
+            renderGraph();
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
+

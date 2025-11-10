@@ -1,0 +1,30 @@
+[
+  {
+    "name": "小美",
+    "nickname": "宝贝",
+    "phone": "13800138001",
+    "id_card": "",
+    "email": "xiaomei@example.com"
+  },
+  {
+    "name": "张三",
+    "nickname": "三哥",
+    "phone": "13800138000",
+    "id_card": "",
+    "email": "zhangsan@example.com"
+  },
+  {
+    "name": "李四",
+    "nickname": "小李",
+    "phone": "13900139000",
+    "id_card": "",
+    "email": "lisi@example.com"
+  },
+  {
+    "name": "王五",
+    "nickname": "老王",
+    "phone": "13700137000",
+    "id_card": "",
+    "email": ""
+  }
+]
